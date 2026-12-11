@@ -1,4 +1,4 @@
-VERSION = 1
+VERSION = 2
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS documents (
@@ -79,4 +79,37 @@ CREATE TABLE IF NOT EXISTS responses (
 CREATE INDEX IF NOT EXISTS changes_by_document ON changes(document_id, change_no DESC);
 CREATE INDEX IF NOT EXISTS impression_actor ON impressions(actor, generation);
 CREATE INDEX IF NOT EXISTS journal_generation ON journal(generation, event DESC);
+CREATE TABLE IF NOT EXISTS closeout_versions (
+    version INTEGER PRIMARY KEY AUTOINCREMENT,
+    shop TEXT NOT NULL,
+    slots TEXT NOT NULL,
+    digest TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    actor TEXT NOT NULL,
+    created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS closeout_roster (
+    version INTEGER NOT NULL REFERENCES closeout_versions(version),
+    shop TEXT NOT NULL,
+    window_id TEXT NOT NULL,
+    batch TEXT NOT NULL,
+    available_at INTEGER NOT NULL CHECK(available_at BETWEEN 0 AND 1439),
+    withdraw_at INTEGER NOT NULL CHECK(withdraw_at BETWEEN 1 AND 1440),
+    capacity INTEGER NOT NULL CHECK(capacity >= 0),
+    reserved INTEGER NOT NULL CHECK(reserved BETWEEN 0 AND capacity),
+    PRIMARY KEY (version, shop, window_id)
+);
+CREATE TABLE IF NOT EXISTS closeout_live (
+    shop TEXT PRIMARY KEY,
+    version INTEGER NOT NULL REFERENCES closeout_versions(version)
+);
+CREATE INDEX IF NOT EXISTS closeout_roster_scan ON closeout_roster(version, shop, available_at, withdraw_at);
+CREATE TABLE IF NOT EXISTS closeout_requests (
+    shop TEXT NOT NULL,
+    actor TEXT NOT NULL,
+    key TEXT NOT NULL,
+    fingerprint TEXT NOT NULL,
+    response TEXT NOT NULL,
+    PRIMARY KEY (shop, actor, key)
+);
 """

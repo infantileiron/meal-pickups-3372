@@ -55,6 +55,12 @@ def dispatch_get(service, actor, path, query):
         return {"events": service.events(actor, query_integer(query, "after", 0))}
     if path == "/v1/measurements":
         return service.measurements(actor, query_integer(query, "generation"))
+    if path == "/v1/closeout":
+        shop = query.get("shop", "west-street")
+        keyword = query.get("keyword", "收车")
+        return service.closeout_sheet(actor, shop, keyword)
+    if path == "/v1/closeout/versions":
+        return service.closeout_versions(actor, query.get("shop", "west-street"))
     raise Missing("No such endpoint")
 
 
@@ -65,6 +71,12 @@ def dispatch_post(service, actor, path, payload, key):
         return service.preview(actor, payload)
     if path == "/v1/feedback":
         return service.add_feedback(actor, payload)
+    if path == "/v1/closeout/reserve":
+        return service.closeout_reserve(actor, payload.get("shop", "west-street"),
+                                        payload.get("reservation", {}), key)
+    if path == "/v1/closeout/replace":
+        return service.closeout_replace(actor, payload.get("shop", "west-street"),
+                                        payload.get("roster", {}))
     commands = {"ingest", "stage", "publish", "rollback", "operate"}
     prefix = "/v1/"
     if path.startswith(prefix) and path[len(prefix):] in commands:

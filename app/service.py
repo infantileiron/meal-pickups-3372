@@ -1,7 +1,8 @@
-from app import deltas, feedback, inventory, journal, observability, policies, release_checks, releases
+from app import closeout_store, deltas, feedback, inventory, journal, observability, policies, release_checks, releases
 from app.access import Actor
 from app.db import Store
 from app.domain.contracts import COMMANDS, DEMOS, OTHER_POLICY, POLICY, PROFILE, RECORDS
+from app.domain.closeout_contracts import WEST_STREET, west_street_payload
 from app.errors import BusinessError
 from app.jsoncodec import integer, object_value
 import platform
@@ -24,7 +25,49 @@ class CatalogService:
             alternate = policies.stage(db, OTHER_POLICY, "seed")["revision"]
             release = releases.publish(db, revision, 0, "seed", "seed")
             journal.append(db, "seed", "seed", release["generation"], {"alternate_revision": alternate})
-            return {"created": True, **release}
+            closeout = self._seed_closeout(db, "seed")
+            return {"created": True, **release, "closeout_version": closeout["version"]}
+
+    def _seed_closeout(self, db, actor):
+        if closeout_store.live_version(db, WEST_STREET) is not None:
+            return {"version": closeout_store.live_version(db, WEST_STREET), "created": False}
+        result = closeout_store.replace_roster(db, WEST_STREET, west_street_payload("seed"), actor)
+        journal.append(db, actor, "closeout_seed", None, {"version": result["version"]})
+        return {"version": result["version"], "created": True}
+
+    def seed_closeout(self):
+        with self.store.transaction(write=True) as db:
+            return self._seed_closeout(db, "seed")
+
+    def closeout_sheet(self, actor, shop=WEST_STREET, keyword="收车"):
+        actor.require("closeout")
+        if not isinstance(keyword, str) or keyword.strip() != "收车":
+            raise BusinessError("司机搜“收车”才能看到收车单")
+        with self.store.transaction() as db:
+            return closeout_store.closeout_sheet(db, shop)
+
+    def closeout_versions(self, actor, shop=WEST_STREET):
+        actor.require("closeout_edit")
+        with self.store.transaction() as db:
+            return {"shop": shop, "versions": closeout_store.versions(db, shop)}
+
+    def closeout_reserve(self, actor, shop, payload, key):
+        actor.require("closeout_edit")
+        with self.store.transaction(write=True) as db:
+            response = closeout_store.reserve(db, shop, payload, actor.name, key)
+            journal.append(db, actor.name, "closeout_reserve",
+                           closeout_store.live_version(db, shop),
+                           {"key": key, "replayed": response["replayed"],
+                            "window_id": response["window_id"], "quantity": response["quantity"]})
+            return response
+
+    def closeout_replace(self, actor, shop, payload):
+        actor.require("closeout_publish")
+        with self.store.transaction(write=True) as db:
+            result = closeout_store.replace_roster(db, shop, payload, actor.name)
+            journal.append(db, actor.name, "closeout_replace", result["version"],
+                           {"replaced": result["replaced"], "windows": result["windows"]})
+            return result
 
     def profile(self):
         return {**PROFILE, "operations": COMMANDS, "sample_queries": [item[0] for item in DEMOS]}

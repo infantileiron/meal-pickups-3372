@@ -13,10 +13,13 @@ python3 -m app deltas --limit 4
 python3 -m app --actor demo-viewer --role viewer search examples/query.json
 python3 -m app --actor demo-viewer --role viewer search examples/dirty-query.json
 python3 -m app operate examples/operation.json --key sample-operation
+python3 -m app --role viewer --actor driver closeout
 python3 -m unittest
 ```
 
 正常样例首条结果为 `MP-01`。异常样例命令报告结构化输入错误。
+`closeout` 输出西街收车单：司机搜“收车”看到推荐 20:12 到站（全店 34 袋，比 20:00 多 8 袋；
+代价是 20:10 撤摊的 2 袋救不下来），两个时刻各自的全店可装袋数与十分钟内临撤袋数也一并列出。
 
 ## 业务流程
 

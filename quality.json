@@ -115,6 +115,33 @@
         "tests/test_domain.py::PickupTests.test_transfer_requires_matching_category_and_free_capacity",
         "tests/test_domain.py::PickupTests.test_bad_limit_and_unknown_shop_fail"
       ]
+    },
+    {
+      "name": "西街收车单：全店汇总、版本换版与并发查询",
+      "paths": [
+        "app/closeout_store.py",
+        "app/domain/closeout.py",
+        "app/domain/closeout_contracts.py",
+        "app/schema.py"
+      ],
+      "tests": [
+        "tests/test_closeout_domain.py::SlotTotalsTests.test_aggregate_all_shop_windows_for_both_slots",
+        "tests/test_closeout_domain.py::SlotTotalsTests.test_withdrawn_at_or_before_arrival_is_never_counted",
+        "tests/test_closeout_domain.py::SlotTotalsTests.test_exactly_ten_minutes_counts_as_expiring",
+        "tests/test_closeout_domain.py::SlotTotalsTests.test_resident_reservations_are_set_aside_first",
+        "tests/test_closeout_domain.py::RecommendationTests.test_more_bags_wins_even_if_two_bags_are_abandoned",
+        "tests/test_closeout_domain.py::RecommendationTests.test_earlier_slot_wins_a_tie",
+        "tests/test_closeout_domain.py::RecommendationTests.test_splitting_a_batch_across_windows_never_moves_the_totals",
+        "tests/test_closeout_store.py::CloseoutSheetTests.test_seed_publishes_1200_windows_and_sheet_uses_store_wide_totals",
+        "tests/test_closeout_store.py::CloseoutSheetTests.test_partial_window_lookups_under_count_but_store_scan_does_not",
+        "tests/test_closeout_store.py::CloseoutReservationTests.test_same_key_retry_is_idempotent_and_never_double_charges",
+        "tests/test_closeout_store.py::CloseoutReservationTests.test_concurrent_retries_share_one_reservation",
+        "tests/test_closeout_store.py::CloseoutVersionTests.test_failed_swap_keeps_the_old_sheet_intact",
+        "tests/test_closeout_store.py::CloseoutVersionTests.test_successful_swap_publishes_new_quantities_and_later_queries_use_it",
+        "tests/test_closeout_store.py::CloseoutPerformanceTests.test_80_concurrent_lookups_keep_76th_fastest_under_60ms",
+        "tests/test_closeout_entry.py::CloseoutHttpTests.test_closeout_sheet_endpoint_and_keyword_gate",
+        "tests/test_closeout_entry.py::CloseoutCliTests.test_cli_closeout_flow"
+      ]
     }
   ],
   "pitfalls": [
@@ -153,6 +180,18 @@
     {
       "risk": "游标翻页期间的新变化打乱当前批次复核",
       "test": "tests/test_deltas.py::DeltaTests.test_page_bounds_do_not_move_with_new_writes"
+    },
+    {
+      "risk": "只查部分窗口导致收车单少算袋数（24 袋拆开后只数得出 8 袋）",
+      "test": "tests/test_closeout_store.py::CloseoutSheetTests.test_partial_window_lookups_under_count_but_store_scan_does_not"
+    },
+    {
+      "risk": "撤摊正点或已过撤摊时间的面包仍被计入可装袋数",
+      "test": "tests/test_closeout_domain.py::SlotTotalsTests.test_withdrawn_at_or_before_arrival_is_never_counted"
+    },
+    {
+      "risk": "同一预约重试重复扣袋，或换版失败时旧收车单被破坏",
+      "test": "tests/test_closeout_store.py::CloseoutVersionTests.test_failed_swap_keeps_the_old_sheet_intact"
     }
   ]
 }

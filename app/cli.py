@@ -51,6 +51,16 @@ def command_handler(args, service, actor):
         return {"events": service.events(actor, args.after)}
     if command == "measurements":
         return service.measurements(actor, args.generation)
+    if command == "closeout":
+        return service.closeout_sheet(actor, args.shop, args.keyword)
+    if command == "closeout-seed":
+        return service.seed_closeout()
+    if command == "closeout-versions":
+        return service.closeout_versions(actor, args.shop)
+    if command == "closeout-reserve":
+        return service.closeout_reserve(actor, args.shop, input_file(args.input), args.key)
+    if command == "closeout-replace":
+        return service.closeout_replace(actor, args.shop, input_file(args.input))
     body = input_file(args.input)
     if command == "search":
         return service.search(actor, body, args.observe)
